@@ -2,16 +2,19 @@ package com.chromatica.studio
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 object ColorEngine {
     val harmonies = listOf("Analogous", "Complementary", "Triadic", "Split", "Monochrome")
 
-    fun parseHex(input: String): Color? = try {
-        val clean = input.trim().removePrefix("#")
-        if (clean.length != 6 && clean.length != 8) return null
-        Color(AndroidColor.parseColor("#$clean"))
-    } catch (_: IllegalArgumentException) {
-        null
+    fun parseHex(input: String): Color? {
+        return try {
+            val clean = input.trim().removePrefix("#")
+            if (clean.length != 6 && clean.length != 8) null
+            else Color(AndroidColor.parseColor("#$clean"))
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 
     fun hex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
