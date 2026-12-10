@@ -103,6 +103,8 @@ private fun ChromaticaApp() {
     var exportFormat by remember { mutableStateOf("CSS") }
     var simulation by remember { mutableStateOf("Normal vision") }
     var locked by remember { mutableStateOf(setOf<Int>()) }
+    var editIndex by remember { mutableIntStateOf(-1) }
+    var editHex by remember { mutableStateOf("#FFFFFF") }
     var paletteOverride by remember { mutableStateOf<List<String>?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -199,7 +201,7 @@ private fun ChromaticaApp() {
                                         Box(Modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(13.dp)).background(c).clickable {
                                             hexInput = ColorEngine.hex(c); paletteOverride = null; activePreset = ""
                                         })
-                                        Text(ColorEngine.hex(c), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(ColorEngine.hex(c), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { editIndex = i; editHex = ColorEngine.hex(c) })
                                         Text(if (i in locked) "🔒" else "Lock", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.clickable { locked = if (i in locked) locked - i else locked + i })
                                     }
@@ -297,6 +299,29 @@ private fun ChromaticaApp() {
                 Text("CHROMATICA  •  OFFLINE-FIRST COLOR WORKSPACE", modifier = Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 1.sp)
             }
         }
+    }
+    if (editIndex >= 0) {
+        val index = editIndex
+        AlertDialog(
+            onDismissRequest = { editIndex = -1 },
+            title = { Text("Edit color " + (index + 1)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(12.dp)).background(ColorEngine.parseHex(editHex) ?: Color.Gray))
+                    OutlinedTextField(value = editHex, onValueChange = { editHex = it.uppercase().filter { ch -> ch in "0123456789ABCDEF#" }.take(7) }, label = { Text("HEX color") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsedColor = ColorEngine.parseHex(editHex)
+                    if (parsedColor != null) {
+                        paletteOverride = palette.mapIndexed { i, color -> if (i == index) ColorEngine.hex(parsedColor) else ColorEngine.hex(color) }
+                    }
+                    editIndex = -1
+                }) { Text("Apply") }
+            },
+            dismissButton = { TextButton(onClick = { editIndex = -1 }) { Text("Cancel") } }
+        )
     }
 }
 
