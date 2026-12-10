@@ -149,14 +149,18 @@ private fun ChromaticaApp() {
                                 activePreset = name
                             }
                             Button(onClick = {
+                                val previous = palette.map(ColorEngine::hex)
                                 val shift = Random.nextInt(15, 346)
                                 val hsv = FloatArray(3)
                                 android.graphics.Color.colorToHSV(base.toArgb(), hsv)
                                 hsv[0] = (hsv[0] + shift) % 360f
-                                hexInput = Color(android.graphics.Color.HSVToColor(hsv)).let(ColorEngine::hex)
-                                paletteOverride = null
+                                val nextBase = Color(android.graphics.Color.HSVToColor(hsv))
+                                hexInput = ColorEngine.hex(nextBase)
+                                val nextPalette = ColorEngine.palette(nextBase, harmony).mapIndexed { index, color ->
+                                    if (index in locked) previous[index] else ColorEngine.hex(color)
+                                }
+                                paletteOverride = nextPalette
                                 activePreset = ""
-                                locked = emptySet()
                             }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate palette  ↻") }
                         }
                         SectionCard("02  /  Your palette", "Tap a color to make it the new starting point. Lock colors before regenerating.") {
