@@ -92,239 +92,165 @@ private fun ChromaticaApp() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var dark by remember { mutableStateOf(PaletteRepository.setting(context, "dark") == "true") }
-    var hexInput by remember { mutableStateOf(PaletteRepository.setting(context, "last_hex").ifBlank { "#7C5CFC" }) }
-    var harmony by remember { mutableStateOf("Analogous") }
     var tab by remember { mutableStateOf("Studio") }
-    var angle by remember { mutableFloatStateOf(135f) }
-    var gradientType by remember { mutableStateOf("Linear") }
-    var textScale by remember { mutableFloatStateOf(1f) }
-    var activePreset by remember { mutableStateOf("") }
+    var previewType by remember { mutableStateOf("Social post") }
+    var harmony by remember { mutableStateOf("Analogous") }
+    var hexInput by remember { mutableStateOf(PaletteRepository.setting(context, "last_hex").ifBlank { "#7C5CFC" }) }
+    var override by remember { mutableStateOf<List<String>?>(null) }
     var saved by remember { mutableStateOf(PaletteRepository.load(context)) }
-    var extracted by remember { mutableStateOf<List<String>>(emptyList()) }
-    var exportFormat by remember { mutableStateOf("CSS") }
     var simulation by remember { mutableStateOf("Normal vision") }
-    var locked by remember { mutableStateOf(setOf<Int>()) }
+    var format by remember { mutableStateOf("CSS") }
+    var extracted by remember { mutableStateOf<List<String>>(emptyList()) }
     var editIndex by remember { mutableIntStateOf(-1) }
-    var editHex by remember { mutableStateOf("#FFFFFF") }
-    var paletteOverride by remember { mutableStateOf<List<String>?>(null) }
+    var editHex by remember { mutableStateOf("#7C5CFC") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             extracted = extractImagePalette(context, uri)
-            if (extracted.isNotEmpty()) {
-                hexInput = extracted.first()
-                paletteOverride = extracted
-                activePreset = "Image"
-            }
+            if (extracted.isNotEmpty()) { override = extracted; hexInput = extracted.first(); tab = "Studio" }
         }
     }
     val base = ColorEngine.parseHex(hexInput) ?: Color(0xFF7C5CFC)
-    val generated = ColorEngine.palette(base, harmony)
-    val palette = (paletteOverride ?: generated.map(ColorEngine::hex)).mapIndexed { i, h ->
-        ColorEngine.parseHex(h) ?: generated[i]
-    }
-    val scheme = if (dark) darkColorScheme(
-        primary = Color(0xFFC1B5FF), secondary = Color(0xFF83D9CE),
-        background = Color(0xFF10121A), surface = Color(0xFF1B1E29),
-        surfaceVariant = Color(0xFF292D3A)
-    ) else lightColorScheme(
-        primary = Color(0xFF6650D8), secondary = Color(0xFF247F78),
-        background = Color(0xFFF6F5FA), surface = Color.White,
-        surfaceVariant = Color(0xFFECEAF4)
-    )
-
+    val hexes = override ?: ColorEngine.palette(base, harmony).map(ColorEngine::hex)
+    val colors = hexes.map { ColorEngine.parseHex(it) ?: Color.Gray }
+    val scheme = if (dark) darkColorScheme(primary = Color(0xFFC5B7FF), secondary = Color(0xFF83D9CE), background = Color(0xFF11111A), surface = Color(0xFF1D1C29), surfaceVariant = Color(0xFF302D40))
+        else lightColorScheme(primary = Color(0xFF6849C6), secondary = Color(0xFF287F79), background = Color(0xFFF5F2F8), surface = Color.White, surfaceVariant = Color(0xFFECE6F4))
     MaterialTheme(colorScheme = scheme) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    listOf("Studio", "Examples", "Extract", "Library", "Tools").forEach { item ->
+                        NavigationBarItem(selected = tab == item, onClick = { tab = item },
+                            icon = { Text(when(item) { "Studio" -> "◈"; "Examples" -> "▣"; "Extract" -> "◉"; "Library" -> "▤"; else -> "✳" }, fontSize = 19.sp) },
+                            label = { Text(item, fontSize = 10.sp) })
+                    }
+                }
+            }
+        ) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("CHROMATICA  /  COLOR STUDIO", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                        Text("Color, with intention.", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        Text("CHROMATICA  /  COLOR STUDIO", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(when(tab) { "Studio" -> "Build your palette."; "Examples" -> "See it in context."; "Extract" -> "Find your colors."; "Library" -> "Your collections."; else -> "Design with confidence." }, fontSize = 24.sp, fontWeight = FontWeight.Black)
                     }
-                    FilterChip(selected = dark, onClick = {
-                        dark = !dark
-                        PaletteRepository.setting(context, "dark", dark.toString())
-                    }, label = { Text(if (dark) "Dark" else "Light") })
+                    TextButton(onClick = { dark = !dark; PaletteRepository.setting(context, "dark", dark.toString()) }) { Text(if(dark) "Dark" else "Light") }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Studio", "Extract", "Accessibility", "Saved", "Export").forEach {
-                        FilterChip(selected = tab == it, onClick = { tab = it }, label = { Text(it) })
-                    }
-                }
-
-                when (tab) {
-                    "Studio" -> {
-                        SectionCard("01  /  Starting color", "Enter a HEX value or select a swatch.") {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Swatch(base, 58)
-                                OutlinedTextField(
-                                    value = hexInput,
-                                    onValueChange = {
-                                        val v = it.uppercase().filter { c -> c in "0123456789ABCDEF#" }.take(7)
-                                        hexInput = if (v.isNotEmpty() && !v.startsWith("#")) "#$v" else v
-                                        paletteOverride = null
-                                        activePreset = ""
-                                        PaletteRepository.setting(context, "last_hex", hexInput)
-                                    },
-                                    label = { Text("HEX color") }, singleLine = true, modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Text("Harmony", fontWeight = FontWeight.SemiBold)
-                            FlowChips(ColorEngine.harmonies, harmony) { harmony = it; paletteOverride = null; activePreset = "" }
-                            Text("Quick palettes", fontWeight = FontWeight.SemiBold)
-                            FlowChips(presets.map { it.first }, activePreset) { name ->
-                                val preset = presets.first { it.first == name }
-                                paletteOverride = preset.second
-                                hexInput = preset.second.first()
-                                activePreset = name
-                            }
-                            Button(onClick = {
-                                val previous = palette.map(ColorEngine::hex)
-                                val shift = Random.nextInt(15, 346)
-                                val hsv = FloatArray(3)
-                                android.graphics.Color.colorToHSV(base.toArgb(), hsv)
-                                hsv[0] = (hsv[0] + shift) % 360f
-                                val nextBase = Color(android.graphics.Color.HSVToColor(hsv))
-                                hexInput = ColorEngine.hex(nextBase)
-                                val nextPalette = ColorEngine.palette(nextBase, harmony).mapIndexed { index, color ->
-                                    if (index in locked) previous[index] else ColorEngine.hex(color)
-                                }
-                                paletteOverride = nextPalette
-                                activePreset = ""
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Regenerate palette  ↻") }
+                when(tab) {
+                    "Studio" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                        Text("YOUR COLOR SYSTEM", fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(20.dp))) {
+                            colors.forEachIndexed { i, c -> Box(Modifier.weight(1f).fillMaxHeight().background(c).clickable { editIndex = i; editHex = hexes[i] }, contentAlignment = Alignment.BottomCenter) {
+                                Text(hexes[i], modifier = Modifier.padding(bottom = 7.dp), color = if(ColorEngine.contrastRatio(c, Color.Black) > ColorEngine.contrastRatio(c, Color.White)) Color.Black else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            } }
                         }
-                        SectionCard("02  /  Your palette", "Tap a color to make it the new starting point. Lock colors before regenerating.") {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                                palette.forEachIndexed { i, c ->
-                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(Modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(13.dp)).background(c).clickable {
-                                            hexInput = ColorEngine.hex(c); paletteOverride = null; activePreset = ""
-                                        })
-                                        Text(ColorEngine.hex(c), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { editIndex = i; editHex = ColorEngine.hex(c) })
-                                        Text(if (i in locked) "🔒" else "Lock", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { locked = if (i in locked) locked - i else locked + i })
-                                    }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(palette.joinToString("\n") { ColorEngine.hex(it) })) }, modifier = Modifier.weight(1f)) { Text("Copy HEX") }
-                                OutlinedButton(onClick = { saved = (listOf(palette.map(ColorEngine::hex)) + saved).take(40); PaletteRepository.save(context, saved) }, modifier = Modifier.weight(1f)) { Text("Save palette") }
-                            }
-                        }
-                        SectionCard("03  /  Gradient playground", "Switch between linear and radial blends, tune the angle and preview your colors.") {
-                            FlowChips(listOf("Linear", "Radial"), gradientType) { gradientType = it }
-                            val gradientBrush = if (gradientType == "Radial") Brush.radialGradient(palette) else Brush.linearGradient(palette, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(900f * kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(), 900f * kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()))
-                            Box(Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(20.dp)).background(gradientBrush))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Angle", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                Text("${angle.roundToInt()}°")
-                            }
-                            Slider(value = angle, onValueChange = { angle = it }, valueRange = 0f..360f)
-                            Text("Preview template", fontWeight = FontWeight.SemiBold)
-                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(palette)).padding(22.dp)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("YOUR NEXT IDEA", color = ColorEngine.contrastText(palette[2]).copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp)
-                                    Text("Make it memorable.", color = ColorEngine.contrastText(palette[2]), fontSize = (25 * textScale).sp, fontWeight = FontWeight.Bold)
-                                    Text("A visual identity begins with a thoughtful palette.", color = ColorEngine.contrastText(palette[2]), fontSize = (13 * textScale).sp)
-                                }
-                            }
-                            Text("Typography scale  ·  ${textScale.roundToInt()}00%", fontSize = 12.sp)
-                            Slider(value = textScale, onValueChange = { textScale = it }, valueRange = .8f..1.4f)
-                        }
-                    }
-                    "Extract" -> {
-                        SectionCard("Image color extraction", "Choose a photo. Chromatica samples its dominant colors locally on your device.") {
-                            Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Choose image") }
-                            if (extracted.isNotEmpty()) {
-                                Text("Dominant colors", fontWeight = FontWeight.SemiBold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    extracted.forEach { h -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Swatch(ColorEngine.parseHex(h) ?: Color.Gray, 46)
-                                        Text(h, fontSize = 9.sp)
-                                    } }
-                                }
-                                OutlinedButton(onClick = { hexInput = extracted.first(); paletteOverride = extracted; tab = "Studio" }, modifier = Modifier.fillMaxWidth()) { Text("Use extracted palette") }
-                            } else Text("No image selected yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    "Accessibility" -> {
-                        SectionCard("Contrast checker", "WCAG contrast guidance for normal and large text.") {
-                            val blackRatio = ColorEngine.contrastRatio(base, Color.Black)
-                            val whiteRatio = ColorEngine.contrastRatio(base, Color.White)
-                            val best = if (blackRatio >= whiteRatio) Color.Black else Color.White
-                            Text("Best text: ${if (best == Color.Black) "Black" else "White"}", fontWeight = FontWeight.Bold)
-                            Text("Contrast ratio: ${"%.2f".format(ColorEngine.contrastRatio(base, best))}:1")
-                            Text(if (ColorEngine.contrastRatio(base, best) >= 4.5) "AA normal text: PASS" else "AA normal text: FAIL")
-                            Text(if (ColorEngine.contrastRatio(base, best) >= 3.0) "AA large text: PASS" else "AA large text: FAIL")
-                        }
-                        SectionCard("Color-vision simulation", "Preview how each palette color may appear under common color-vision deficiencies.") {
-                            FlowChips(listOf("Normal vision", "Protanopia", "Deuteranopia", "Tritanopia"), simulation) { simulation = it }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                palette.forEach { c ->
-                                    val shown = if (simulation == "Normal vision") c else ColorEngine.simulate(c, simulation)
-                                    Box(Modifier.weight(1f).height(75.dp).clip(RoundedCornerShape(12.dp)).background(shown))
-                                }
-                            }
-                            Text("Simulation is an approximation, not a clinical diagnostic.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    "Saved" -> {
-                        SectionCard("Your saved palettes", "Stored locally on this device. No account required.") {
-                            if (saved.isEmpty()) Text("No saved palettes yet.")
-                            saved.forEachIndexed { index, colors ->
-                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Card(shape = RoundedCornerShape(23.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Palette editor", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Tap a swatch to edit it. Every example updates live.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                colors.forEachIndexed { i, c ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Palette ${saved.size - index}", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                        TextButton(onClick = { saved = saved.filterIndexed { i, _ -> i != index }; PaletteRepository.save(context, saved) }) { Text("Delete") }
-                                        TextButton(onClick = { paletteOverride = colors; hexInput = colors.firstOrNull() ?: "#7C5CFC"; tab = "Studio" }) { Text("Open") }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        colors.forEach { h -> Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(8.dp)).background(ColorEngine.parseHex(h) ?: Color.Gray)) }
+                                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(c).clickable { editIndex = i; editHex = hexes[i] })
+                                        Column(Modifier.weight(1f).padding(start = 11.dp)) { Text("Color " + (i+1), fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(hexes[i], fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                        TextButton(onClick = { editIndex = i; editHex = hexes[i] }) { Text("Edit") }
                                     }
                                 }
-                                HorizontalDivider()
+                                OutlinedTextField(value = hexInput, onValueChange = { v ->
+                                    val clean = v.uppercase().filter { it in "0123456789ABCDEF#" }.take(7)
+                                    hexInput = if(clean.isNotEmpty() && !clean.startsWith("#")) "#"+clean else clean
+                                    override = null
+                                    PaletteRepository.setting(context, "last_hex", hexInput)
+                                }, label = { Text("Starting HEX color") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Text("COLOR HARMONY", fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    ColorEngine.harmonies.forEach { h -> FilterChip(selected = harmony == h, onClick = { harmony = h; override = null }, label = { Text(h, fontSize = 11.sp) }) }
+                                }
+                                Button(onClick = { val hsv=FloatArray(3); android.graphics.Color.colorToHSV(base.toArgb(),hsv); hsv[0]=(hsv[0]+Random.nextInt(25,335))%360f; hexInput=ColorEngine.hex(Color(android.graphics.Color.HSVToColor(hsv))); override=null }, modifier = Modifier.fillMaxWidth()) { Text("Generate new palette  ↗") }
                             }
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text("LIVE EXAMPLE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold); Text("Your palette, applied.", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = { tab = "Examples" }) { Text("All examples →") }
+                        }
+                        ExamplePreview(previewType, colors)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("Social post","Website","Business card","Mobile app","Poster","Brand board").forEach { FilterChip(selected=previewType==it,onClick={previewType=it},label={Text(it,fontSize=10.sp)}) }
+                        }
+                        Button(onClick={saved=(listOf(hexes)+saved).take(50);PaletteRepository.save(context,saved)},modifier=Modifier.fillMaxWidth()) { Text("Save palette") }
+                        Spacer(Modifier.height(8.dp))
                     }
-                    "Export" -> {
-                        SectionCard("Export your work", "Copy or share color values and gradient code.") {
-                            FlowChips(listOf("HEX", "RGB", "HSL", "CSS", "JSON", "SVG"), exportFormat) { exportFormat = it }
-                            val output = ColorEngine.export(palette, exportFormat, angle.roundToInt())
-                            OutlinedTextField(value = output, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 230.dp))
-                            Button(onClick = { clipboard.setText(AnnotatedString(output)) }, modifier = Modifier.fillMaxWidth()) { Text("Copy $exportFormat") }
-                            OutlinedButton(onClick = { shareText(context, output, "Chromatica $exportFormat export") }, modifier = Modifier.fillMaxWidth()) { Text("Share $exportFormat") }
-                            OutlinedButton(onClick = { sharePng(context, palette, angle.roundToInt()) }, modifier = Modifier.fillMaxWidth()) { Text("Export gradient PNG") }
+                    "Examples" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Text("Pick a canvas. Your current palette is applied instantly to every example.", fontSize=13.sp, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("Social post","Website","Business card","Mobile app","Poster","Brand board").forEach { FilterChip(selected=previewType==it,onClick={previewType=it},label={Text(it,fontSize=10.sp)}) }
+                        }
+                        ExamplePreview(previewType, colors)
+                        listOf("Social post","Website","Business card","Mobile app","Poster","Brand board").filter { it!=previewType }.forEach { kind ->
+                            Text(kind, fontWeight=FontWeight.Bold)
+                            ExamplePreview(kind,colors)
                         }
                     }
+                    "Extract" -> Column(Modifier.weight(1f).padding(18.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Text("Extract a color system from any photo.")
+                        Button(onClick={picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photo")}
+                        if(extracted.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().height(75.dp).clip(RoundedCornerShape(15.dp))) { extracted.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(ColorEngine.parseHex(it)?:Color.Gray)) } }
+                            Button(onClick={override=extracted;hexInput=extracted.first();tab="Studio"},modifier=Modifier.fillMaxWidth()){Text("Edit extracted palette")}
+                        }
+                    }
+                    "Library" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Text("Saved palettes are stored on this device.", color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        saved.forEachIndexed { i, p -> Card(shape=RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically){Text("Palette "+(saved.size-i),modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold);TextButton(onClick={saved=saved.filterIndexed{j,_->j!=i};PaletteRepository.save(context,saved)}){Text("Delete")};TextButton(onClick={override=p;hexInput=p.first();tab="Studio"}){Text("Open")}}
+                                Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(9.dp))){p.forEach{Box(Modifier.weight(1f).fillMaxHeight().background(ColorEngine.parseHex(it)?:Color.Gray))}}
+                            }
+                        } }
+                    }
+                    else -> ToolsScreen(colors=hexes,parsed=colors,simulation=simulation,onSimulation={simulation=it},format=format,onFormat={format=it},clipboard=clipboard,context=context,picker=picker,extracted=extracted,onColors={override=it;hexInput=it.first();tab="Studio"})
                 }
-                Text("CHROMATICA  •  OFFLINE-FIRST COLOR WORKSPACE", modifier = Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 1.sp)
             }
         }
     }
-    if (editIndex >= 0) {
-        val index = editIndex
-        AlertDialog(
-            onDismissRequest = { editIndex = -1 },
-            title = { Text("Edit color " + (index + 1)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(12.dp)).background(ColorEngine.parseHex(editHex) ?: Color.Gray))
-                    OutlinedTextField(value = editHex, onValueChange = { editHex = it.uppercase().filter { ch -> ch in "0123456789ABCDEF#" }.take(7) }, label = { Text("HEX color") }, singleLine = true)
+    if(editIndex>=0) AlertDialog(onDismissRequest={editIndex=-1},title={Text("Edit color "+(editIndex+1))},
+        text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(12.dp)).background(ColorEngine.parseHex(editHex)?:Color.Gray));OutlinedTextField(value=editHex,onValueChange={editHex=it.uppercase().filter{c->c in "0123456789ABCDEF#"}.take(7)},label={Text("HEX")},singleLine=true)}},
+        confirmButton={TextButton(onClick={if(ColorEngine.parseHex(editHex)!=null){override=hexes.mapIndexed{i,h->if(i==editIndex)editHex else h};if(editIndex==0)hexInput=editHex};editIndex=-1}){Text("Apply")}},
+        dismissButton={TextButton(onClick={editIndex=-1}){Text("Cancel")}})
+}
+
+@Composable
+private fun ExamplePreview(kind: String, colors: List<Color>) {
+    val a=colors.getOrElse(0){Color(0xFF6650D8)}
+    val b=colors.getOrElse(1){Color(0xFF9278C9)}
+    val c=colors.getOrElse(2){Color(0xFFD2A9C5)}
+    val d=colors.getOrElse(3){Color(0xFFE8C8C8)}
+    val e=colors.getOrElse(4){Color(0xFFF3E4D7)}
+    val ink=if(ColorEngine.contrastRatio(a,Color.Black)>ColorEngine.contrastRatio(a,Color.White)) Color.Black else Color.White
+    Card(shape=RoundedCornerShape(23.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically){Text(kind.uppercase(),modifier=Modifier.weight(1f),fontSize=10.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurfaceVariant);Text("LIVE PREVIEW",fontSize=9.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}
+            when(kind) {
+                "Social post" -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(a,b,c))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("THE NEW COLLECTION",color=ink.copy(alpha=.8f),fontSize=9.sp,letterSpacing=2.sp)
+                    Text("Make room\nfor beautiful.",color=ink,fontSize=30.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
+                    Text("A little color changes everything.",color=ink,fontSize=11.sp)
+                    Box(Modifier.align(Alignment.End).clip(CircleShape).background(e).padding(horizontal=14.dp,vertical=8.dp)){Text("DISCOVER",color=a,fontSize=9.sp,fontWeight=FontWeight.Bold)}
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val parsedColor = ColorEngine.parseHex(editHex)
-                    if (parsedColor != null) {
-                        paletteOverride = palette.mapIndexed { i, color -> if (i == index) ColorEngine.hex(parsedColor) else ColorEngine.hex(color) }
-                    }
-                    editIndex = -1
-                }) { Text("Apply") }
-            },
-            dismissButton = { TextButton(onClick = { editIndex = -1 }) { Text("Cancel") } }
-        )
+                "Website" -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(a));Text("  studio north",modifier=Modifier.weight(1f),color=a,fontWeight=FontWeight.Bold);Text("MENU",color=a,fontSize=9.sp)}
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(a,b))).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("DESIGN THAT FEELS LIKE YOU",color=ink,fontSize=8.sp);Text("Ideas into\nidentity.",color=ink,fontSize=27.sp,lineHeight=28.sp,fontWeight=FontWeight.Black);Text("Thoughtful visuals for ambitious brands.",color=ink,fontSize=10.sp);Text("Explore work  ↗",color=a,fontWeight=FontWeight.Bold)}
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(b,c,d).forEach{Box(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(6.dp)).background(it))}}
+                }
+                "Business card" -> Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1.65f).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(a,b))).padding(19.dp)){Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.SpaceBetween){Text("CHROMA",color=ink,fontWeight=FontWeight.Black,letterSpacing=3.sp);Column{Text("Alex Morgan",color=ink,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("CREATIVE DIRECTOR  ·  hello@studio.design",color=ink,fontSize=9.sp)}}}
+                    Box(Modifier.fillMaxWidth().aspectRatio(1.65f).clip(RoundedCornerShape(16.dp)).background(e).padding(19.dp)){Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.SpaceBetween){Text("C / S",color=a,fontSize=24.sp,fontWeight=FontWeight.Black);Text("Ideas made visible.",color=a,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("BRAND STRATEGY  •  VISUAL DESIGN",color=a,fontSize=8.sp)}}
+                }
+                "Mobile app" -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e).padding(12.dp),horizontalArrangement=Arrangement.Center) {
+                    Column(Modifier.widthIn(max=245.dp).clip(RoundedCornerShape(22.dp)).background(a).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){Text("◈  your brand",color=ink,fontWeight=FontWeight.Bold);Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(b).padding(14.dp)){Text("GOOD MORNING",color=ink,fontSize=8.sp);Text("Find your\nnext favorite.",color=ink,fontSize=23.sp,lineHeight=24.sp,fontWeight=FontWeight.Black)};Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(c,d,e).forEach{Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(8.dp)).background(it))}};Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(e).padding(11.dp)){Text("Explore collection →",color=a,fontWeight=FontWeight.Bold,fontSize=10.sp)}}
+                }
+                "Poster" -> Box(Modifier.fillMaxWidth().aspectRatio(.82f).clip(RoundedCornerShape(16.dp)).background(a).padding(22.dp)){Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.SpaceBetween){Text("A NEW PERSPECTIVE",color=ink,fontSize=9.sp,letterSpacing=2.sp);Column{Text("COLOR\nOUTSIDE\nthe lines.",color=ink,fontSize=38.sp,lineHeight=39.sp,fontWeight=FontWeight.Black);Box(Modifier.fillMaxWidth().height(8.dp).background(Brush.horizontalGradient(listOf(b,c,d,e))))};Text("CREATIVE WEEK  /  2026",color=ink,fontSize=9.sp)}}
+                else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(e).padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("BRAND IDENTITY SYSTEM",color=a,fontSize=9.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold);Row(Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(8.dp))){colors.forEach{Box(Modifier.weight(1f).fillMaxHeight().background(it))}};Text("Aa  Chromatica Studio",color=a,fontSize=24.sp,fontWeight=FontWeight.Black);Text("A considered palette for a memorable identity.",color=a,fontSize=11.sp);Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("Aa","◈","✳").forEachIndexed{i,label->Box(Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)).background(colors[(i+1)%colors.size]),contentAlignment=Alignment.Center){Text(label,color=if(ColorEngine.contrastRatio(colors[(i+1)%colors.size],Color.Black)>4.5)Color.Black else Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)}}}}
+            }
+        }
     }
 }
 

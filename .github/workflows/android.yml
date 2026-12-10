@@ -2,7 +2,7 @@ name: Chromatica Signed Release APK
 
 on:
   push:
-    branches: [main, premium-redesign]
+    branches: [main, premium-redesign, live-preview-redesign]
   workflow_dispatch:
 
 permissions:
