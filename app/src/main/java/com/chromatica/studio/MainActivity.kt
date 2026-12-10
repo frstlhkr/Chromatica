@@ -19,11 +19,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,11 +55,36 @@ class MainActivity : ComponentActivity() {
 }
 
 private val presets = listOf(
-    "Aurora" to listOf("#6558D3", "#9A75E8", "#E4A5D5", "#F4C6A8", "#F7E7B5"),
-    "Ocean" to listOf("#062B45", "#087E8B", "#24A6A1", "#8BD7C7", "#D9F2E6"),
-    "Sunset" to listOf("#5B2A86", "#D45087", "#F18F6B", "#F6BD60", "#F7E8A4"),
-    "Forest" to listOf("#183A37", "#2F6B4F", "#6B9B67", "#B5C99A", "#E4E9BE"),
-    "Minimal" to listOf("#20242C", "#596273", "#AAB2BF", "#D9DEE7", "#F4F5F7")
+    "Velvet dusk" to listOf("#25143B","#56345F","#986080","#D18A91","#F0C5A6"),
+    "Glass ocean" to listOf("#062B45","#087E8B","#24A6A1","#8BD7C7","#D9F2E6"),
+    "Solar flare" to listOf("#542344","#A13E55","#E56B50","#F6A65B","#FFE0A3"),
+    "Moss & clay" to listOf("#283D32","#536B4D","#A0A878","#D1B58A","#E8D9C5"),
+    "Soft focus" to listOf("#6F7897","#A7A9C7","#D0BBD5","#E8C8C8","#F3E4D7"),
+    "After hours" to listOf("#111827","#273449","#46566D","#8B6F91","#D49A9C"),
+    "Citrus club" to listOf("#244F3C","#6C9B45","#D6C84A","#F3A53B","#E85D3F"),
+    "Rosewater" to listOf("#774C60","#B77B83","#D9A6A1","#F0C9B8","#F7E7D5"),
+    "Nordic air" to listOf("#30465C","#66869A","#A7C1C5","#D4E0D8","#F1EEE5"),
+    "Electric bloom" to listOf("#27165E","#5636B5","#A34DE0","#F05A9D","#FFB65C"),
+    "Desert modern" to listOf("#4A3027","#91664B","#C99A6B","#E4C7A0","#F2E7D2"),
+    "Midnight ink" to listOf("#0D1321","#1D2D44","#3E5C76","#748CAB","#F0EBD8"),
+    "Peach studio" to listOf("#713F3A","#B86F62","#E69A7A","#F3C1A1","#FAE6D0"),
+    "Botanical" to listOf("#173F35","#2E6B57","#6B9B76","#B5CDA8","#E5E8CF"),
+    "Candy glass" to listOf("#5E548E","#9F86C0","#BE95C4","#E0B1CB","#FBE4D8"),
+    "Monochrome" to listOf("#17191F","#454A54","#858B96","#C5C8CE","#F1F2F4"),
+    "Blue hour" to listOf("#14213D","#315A80","#5C91B5","#A7C7D9","#E5EEF2"),
+    "Papaya" to listOf("#653B32","#B6533C","#E98248","#F4B65E","#F9E2A7"),
+    "Lilac haze" to listOf("#49416D","#766A9E","#A99BC8","#D0C2DE","#F0E9F2"),
+    "Forest floor" to listOf("#26352B","#4C6045","#87936A","#B9AD83","#DED1B3"),
+    "Signal" to listOf("#172554","#2563EB","#06B6D4","#FACC15","#F97316"),
+    "Cocoa cream" to listOf("#49352C","#80624E","#B18A6B","#D8BFA2","#F2E6D6"),
+    "Poolside" to listOf("#075985","#0E7490","#22A6A1","#8ED8C8","#F0F9E8"),
+    "Cherry soda" to listOf("#54152B","#922B4C","#D64F68","#F28B83","#FFD1A8"),
+    "Stone & sage" to listOf("#454B45","#788477","#AEB7A5","#D6D8C9","#F1EEE4"),
+    "Golden hour" to listOf("#49352B","#96613E","#D08A48","#F0B85C","#F8DFA0"),
+    "Iris" to listOf("#34305E","#615C9B","#8987C7","#B9B6DF","#E7E4F2"),
+    "Terracotta" to listOf("#5B3028","#914B39","#C87555","#E4A27D","#F1D1B5"),
+    "Arctic pop" to listOf("#16324F","#326789","#5DA9A0","#A8DADC","#F1FAEE"),
+    "Night market" to listOf("#211A35","#4A2C59","#8A3D69","#D45D58","#F4A259")
 )
 
 @Composable
@@ -67,6 +96,7 @@ private fun ChromaticaApp() {
     var harmony by remember { mutableStateOf("Analogous") }
     var tab by remember { mutableStateOf("Studio") }
     var angle by remember { mutableFloatStateOf(135f) }
+    var gradientType by remember { mutableStateOf("Linear") }
     var textScale by remember { mutableFloatStateOf(1f) }
     var activePreset by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(PaletteRepository.load(context)) }
@@ -74,6 +104,8 @@ private fun ChromaticaApp() {
     var exportFormat by remember { mutableStateOf("CSS") }
     var simulation by remember { mutableStateOf("Normal vision") }
     var locked by remember { mutableStateOf(setOf<Int>()) }
+    var editIndex by remember { mutableIntStateOf(-1) }
+    var editHex by remember { mutableStateOf("#FFFFFF") }
     var paletteOverride by remember { mutableStateOf<List<String>?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -170,7 +202,7 @@ private fun ChromaticaApp() {
                                         Box(Modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(13.dp)).background(c).clickable {
                                             hexInput = ColorEngine.hex(c); paletteOverride = null; activePreset = ""
                                         })
-                                        Text(ColorEngine.hex(c), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(ColorEngine.hex(c), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { editIndex = i; editHex = ColorEngine.hex(c) })
                                         Text(if (i in locked) "🔒" else "Lock", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.clickable { locked = if (i in locked) locked - i else locked + i })
                                     }
@@ -181,8 +213,10 @@ private fun ChromaticaApp() {
                                 OutlinedButton(onClick = { saved = (listOf(palette.map(ColorEngine::hex)) + saved).take(40); PaletteRepository.save(context, saved) }, modifier = Modifier.weight(1f)) { Text("Save palette") }
                             }
                         }
-                        SectionCard("03  /  Gradient playground", "Tune the angle and see the palette in a live gradient.") {
-                            Box(Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(palette, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(900f * kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(), 900f * kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()))))
+                        SectionCard("03  /  Gradient playground", "Switch between linear and radial blends, tune the angle and preview your colors.") {
+                            FlowChips(listOf("Linear", "Radial"), gradientType) { gradientType = it }
+                            val gradientBrush = if (gradientType == "Radial") Brush.radialGradient(palette) else Brush.linearGradient(palette, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(900f * kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(), 900f * kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()))
+                            Box(Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(20.dp)).background(gradientBrush))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Angle", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                 Text("${angle.roundToInt()}°")
@@ -266,6 +300,125 @@ private fun ChromaticaApp() {
                     }
                 }
                 Text("CHROMATICA  •  OFFLINE-FIRST COLOR WORKSPACE", modifier = Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 1.sp)
+            }
+        }
+    }
+    if (editIndex >= 0) {
+        val index = editIndex
+        AlertDialog(
+            onDismissRequest = { editIndex = -1 },
+            title = { Text("Edit color " + (index + 1)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(12.dp)).background(ColorEngine.parseHex(editHex) ?: Color.Gray))
+                    OutlinedTextField(value = editHex, onValueChange = { editHex = it.uppercase().filter { ch -> ch in "0123456789ABCDEF#" }.take(7) }, label = { Text("HEX color") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsedColor = ColorEngine.parseHex(editHex)
+                    if (parsedColor != null) {
+                        paletteOverride = palette.mapIndexed { i, color -> if (i == index) ColorEngine.hex(parsedColor) else ColorEngine.hex(color) }
+                    }
+                    editIndex = -1
+                }) { Text("Apply") }
+            },
+            dismissButton = { TextButton(onClick = { editIndex = -1 }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun ToolsScreen(
+    colors: List<String>,
+    parsed: List<Color>,
+    simulation: String,
+    onSimulation: (String) -> Unit,
+    format: String,
+    onFormat: (String) -> Unit,
+    clipboard: androidx.compose.ui.platform.ClipboardManager,
+    context: Context,
+    picker: androidx.activity.compose.ManagedActivityResultLauncher<String, Uri?>,
+    extracted: List<String>,
+    onColors: (List<String>) -> Unit
+) {
+    val base = parsed.firstOrNull() ?: Color(0xFF7C5CFC)
+    val blackRatio = ColorEngine.contrastRatio(base, Color.Black)
+    val whiteRatio = ColorEngine.contrastRatio(base, Color.White)
+    val best = if (blackRatio >= whiteRatio) Color.Black else Color.White
+    val export = ColorEngine.export(parsed, format, 135)
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            Text("Color tools", fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text("Check, extract, simulate and export your color systems.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Accessibility checker", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(66.dp).clip(RoundedCornerShape(14.dp)).background(base), contentAlignment = Alignment.Center) {
+                            Text("Aa", color = best, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Best readable text: " + if (best == Color.Black) "Black" else "White", fontWeight = FontWeight.SemiBold)
+                            Text("Contrast " + "%.2f".format(if (best == Color.Black) blackRatio else whiteRatio) + ":1", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    listOf("AA normal text" to 4.5, "AA large text" to 3.0, "AAA normal text" to 7.0).forEach { (label, target) ->
+                        val ratio = if (best == Color.Black) blackRatio else whiteRatio
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (ratio >= target) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = if (ratio >= target) Color(0xFF23966D) else MaterialTheme.colorScheme.error)
+                            Text(label, modifier = Modifier.weight(1f))
+                            Text(if (ratio >= target) "PASS" else "FAIL", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Color vision preview", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("Normal vision", "Protanopia", "Deuteranopia", "Tritanopia").forEach {
+                            FilterChip(selected = simulation == it, onClick = { onSimulation(it) }, label = { Text(it, fontSize = 11.sp) })
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(14.dp))) {
+                        parsed.forEach { color ->
+                            val shown = if (simulation == "Normal vision") color else ColorEngine.simulate(color, simulation)
+                            Box(Modifier.weight(1f).fillMaxHeight().background(shown))
+                        }
+                    }
+                    Text("Simulation is an approximation intended for design review.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Extract colors from a photo", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose an image and build a palette from its dominant tones. Processing happens on-device.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.ImageSearch, null); Text("Choose image") }
+                    if (extracted.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().height(55.dp).clip(RoundedCornerShape(12.dp))) { extracted.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(ColorEngine.parseHex(it) ?: Color.Gray)) } }
+                        Button(onClick = { onColors(extracted) }, modifier = Modifier.fillMaxWidth()) { Text("Use extracted palette") }
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Developer export", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("HEX", "RGB", "HSL", "CSS", "JSON", "SVG").forEach { FilterChip(selected = format == it, onClick = { onFormat(it) }, label = { Text(it) }) }
+                    }
+                    OutlinedTextField(value = export, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp))
+                    Button(onClick = { clipboard.setText(AnnotatedString(export)) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.ContentCopy, null); Text("Copy $format") }
+                    OutlinedButton(onClick = { shareText(context, export, "Chromatica $format export") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Share, null); Text("Share export") }
+                }
             }
         }
     }
