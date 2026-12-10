@@ -96,6 +96,7 @@ private fun ChromaticaApp() {
     var harmony by remember { mutableStateOf("Analogous") }
     var tab by remember { mutableStateOf("Studio") }
     var angle by remember { mutableFloatStateOf(135f) }
+    var gradientType by remember { mutableStateOf("Linear") }
     var textScale by remember { mutableFloatStateOf(1f) }
     var activePreset by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(PaletteRepository.load(context)) }
@@ -212,8 +213,10 @@ private fun ChromaticaApp() {
                                 OutlinedButton(onClick = { saved = (listOf(palette.map(ColorEngine::hex)) + saved).take(40); PaletteRepository.save(context, saved) }, modifier = Modifier.weight(1f)) { Text("Save palette") }
                             }
                         }
-                        SectionCard("03  /  Gradient playground", "Tune the angle and see the palette in a live gradient.") {
-                            Box(Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(palette, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(900f * kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(), 900f * kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()))))
+                        SectionCard("03  /  Gradient playground", "Switch between linear and radial blends, tune the angle and preview your colors.") {
+                            FlowChips(listOf("Linear", "Radial"), gradientType) { gradientType = it }
+                            val gradientBrush = if (gradientType == "Radial") Brush.radialGradient(palette) else Brush.linearGradient(palette, start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(900f * kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat(), 900f * kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()))
+                            Box(Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(20.dp)).background(gradientBrush))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Angle", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                 Text("${angle.roundToInt()}°")
