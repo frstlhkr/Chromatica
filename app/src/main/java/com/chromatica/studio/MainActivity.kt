@@ -55,11 +55,36 @@ class MainActivity : ComponentActivity() {
 }
 
 private val presets = listOf(
-    "Aurora" to listOf("#6558D3", "#9A75E8", "#E4A5D5", "#F4C6A8", "#F7E7B5"),
-    "Ocean" to listOf("#062B45", "#087E8B", "#24A6A1", "#8BD7C7", "#D9F2E6"),
-    "Sunset" to listOf("#5B2A86", "#D45087", "#F18F6B", "#F6BD60", "#F7E8A4"),
-    "Forest" to listOf("#183A37", "#2F6B4F", "#6B9B67", "#B5C99A", "#E4E9BE"),
-    "Minimal" to listOf("#20242C", "#596273", "#AAB2BF", "#D9DEE7", "#F4F5F7")
+    "Velvet dusk" to listOf("#25143B","#56345F","#986080","#D18A91","#F0C5A6"),
+    "Glass ocean" to listOf("#062B45","#087E8B","#24A6A1","#8BD7C7","#D9F2E6"),
+    "Solar flare" to listOf("#542344","#A13E55","#E56B50","#F6A65B","#FFE0A3"),
+    "Moss & clay" to listOf("#283D32","#536B4D","#A0A878","#D1B58A","#E8D9C5"),
+    "Soft focus" to listOf("#6F7897","#A7A9C7","#D0BBD5","#E8C8C8","#F3E4D7"),
+    "After hours" to listOf("#111827","#273449","#46566D","#8B6F91","#D49A9C"),
+    "Citrus club" to listOf("#244F3C","#6C9B45","#D6C84A","#F3A53B","#E85D3F"),
+    "Rosewater" to listOf("#774C60","#B77B83","#D9A6A1","#F0C9B8","#F7E7D5"),
+    "Nordic air" to listOf("#30465C","#66869A","#A7C1C5","#D4E0D8","#F1EEE5"),
+    "Electric bloom" to listOf("#27165E","#5636B5","#A34DE0","#F05A9D","#FFB65C"),
+    "Desert modern" to listOf("#4A3027","#91664B","#C99A6B","#E4C7A0","#F2E7D2"),
+    "Midnight ink" to listOf("#0D1321","#1D2D44","#3E5C76","#748CAB","#F0EBD8"),
+    "Peach studio" to listOf("#713F3A","#B86F62","#E69A7A","#F3C1A1","#FAE6D0"),
+    "Botanical" to listOf("#173F35","#2E6B57","#6B9B76","#B5CDA8","#E5E8CF"),
+    "Candy glass" to listOf("#5E548E","#9F86C0","#BE95C4","#E0B1CB","#FBE4D8"),
+    "Monochrome" to listOf("#17191F","#454A54","#858B96","#C5C8CE","#F1F2F4"),
+    "Blue hour" to listOf("#14213D","#315A80","#5C91B5","#A7C7D9","#E5EEF2"),
+    "Papaya" to listOf("#653B32","#B6533C","#E98248","#F4B65E","#F9E2A7"),
+    "Lilac haze" to listOf("#49416D","#766A9E","#A99BC8","#D0C2DE","#F0E9F2"),
+    "Forest floor" to listOf("#26352B","#4C6045","#87936A","#B9AD83","#DED1B3"),
+    "Signal" to listOf("#172554","#2563EB","#06B6D4","#FACC15","#F97316"),
+    "Cocoa cream" to listOf("#49352C","#80624E","#B18A6B","#D8BFA2","#F2E6D6"),
+    "Poolside" to listOf("#075985","#0E7490","#22A6A1","#8ED8C8","#F0F9E8"),
+    "Cherry soda" to listOf("#54152B","#922B4C","#D64F68","#F28B83","#FFD1A8"),
+    "Stone & sage" to listOf("#454B45","#788477","#AEB7A5","#D6D8C9","#F1EEE4"),
+    "Golden hour" to listOf("#49352B","#96613E","#D08A48","#F0B85C","#F8DFA0"),
+    "Iris" to listOf("#34305E","#615C9B","#8987C7","#B9B6DF","#E7E4F2"),
+    "Terracotta" to listOf("#5B3028","#914B39","#C87555","#E4A27D","#F1D1B5"),
+    "Arctic pop" to listOf("#16324F","#326789","#5DA9A0","#A8DADC","#F1FAEE"),
+    "Night market" to listOf("#211A35","#4A2C59","#8A3D69","#D45D58","#F4A259")
 )
 
 @Composable
