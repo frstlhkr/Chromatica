@@ -272,6 +272,102 @@ private fun ChromaticaApp() {
 }
 
 @Composable
+private fun ToolsScreen(
+    colors: List<String>,
+    parsed: List<Color>,
+    simulation: String,
+    onSimulation: (String) -> Unit,
+    format: String,
+    onFormat: (String) -> Unit,
+    clipboard: androidx.compose.ui.platform.ClipboardManager,
+    context: Context,
+    picker: androidx.activity.compose.ManagedActivityResultLauncher<String, Uri?>,
+    extracted: List<String>,
+    onColors: (List<String>) -> Unit
+) {
+    val base = parsed.firstOrNull() ?: Color(0xFF7C5CFC)
+    val blackRatio = ColorEngine.contrastRatio(base, Color.Black)
+    val whiteRatio = ColorEngine.contrastRatio(base, Color.White)
+    val best = if (blackRatio >= whiteRatio) Color.Black else Color.White
+    val export = ColorEngine.export(parsed, format, 135)
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            Text("Color tools", fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text("Check, extract, simulate and export your color systems.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Accessibility checker", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(66.dp).clip(RoundedCornerShape(14.dp)).background(base), contentAlignment = Alignment.Center) {
+                            Text("Aa", color = best, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Best readable text: " + if (best == Color.Black) "Black" else "White", fontWeight = FontWeight.SemiBold)
+                            Text("Contrast " + "%.2f".format(if (best == Color.Black) blackRatio else whiteRatio) + ":1", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    listOf("AA normal text" to 4.5, "AA large text" to 3.0, "AAA normal text" to 7.0).forEach { (label, target) ->
+                        val ratio = if (best == Color.Black) blackRatio else whiteRatio
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (ratio >= target) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = if (ratio >= target) Color(0xFF23966D) else MaterialTheme.colorScheme.error)
+                            Text(label, modifier = Modifier.weight(1f))
+                            Text(if (ratio >= target) "PASS" else "FAIL", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Color vision preview", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("Normal vision", "Protanopia", "Deuteranopia", "Tritanopia").forEach {
+                            FilterChip(selected = simulation == it, onClick = { onSimulation(it) }, label = { Text(it, fontSize = 11.sp) })
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(14.dp))) {
+                        parsed.forEach { color ->
+                            val shown = if (simulation == "Normal vision") color else ColorEngine.simulate(color, simulation)
+                            Box(Modifier.weight(1f).fillMaxHeight().background(shown))
+                        }
+                    }
+                    Text("Simulation is an approximation intended for design review.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Extract colors from a photo", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose an image and build a palette from its dominant tones. Processing happens on-device.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.ImageSearch, null); Text("Choose image") }
+                    if (extracted.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().height(55.dp).clip(RoundedCornerShape(12.dp))) { extracted.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(ColorEngine.parseHex(it) ?: Color.Gray)) } }
+                        Button(onClick = { onColors(extracted) }, modifier = Modifier.fillMaxWidth()) { Text("Use extracted palette") }
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Developer export", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("HEX", "RGB", "HSL", "CSS", "JSON", "SVG").forEach { FilterChip(selected = format == it, onClick = { onFormat(it) }, label = { Text(it) }) }
+                    }
+                    OutlinedTextField(value = export, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp))
+                    Button(onClick = { clipboard.setText(AnnotatedString(export)) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.ContentCopy, null); Text("Copy $format") }
+                    OutlinedButton(onClick = { shareText(context, export, "Chromatica $format export") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Share, null); Text("Share export") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
